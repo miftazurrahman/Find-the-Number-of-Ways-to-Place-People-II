@@ -1,0 +1,81 @@
+import java.util.*;
+
+class Solution {
+    // Return the number of ordered pairs (Alice=upper-left, Bob=lower-right)
+    public int numberOfPairs(int[][] points) {
+        int n = points.length;
+        if (n < 2) return 0;
+
+        // 1) Coordinate compression for X and Y
+        int[] xs = new int[n], ys = new int[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = points[i][0];
+            ys[i] = points[i][1];
+        }
+        int[] xuniq = uniqueSorted(xs);
+        int[] yuniq = uniqueSorted(ys);
+
+        Map<Integer, Integer> xToIdx = new HashMap<>();
+        Map<Integer, Integer> yToIdx = new HashMap<>();
+        for (int i = 0; i < xuniq.length; i++) xToIdx.put(xuniq[i], i + 1); // 1-based
+        for (int i = 0; i < yuniq.length; i++) yToIdx.put(yuniq[i], i + 1); // 1-based
+
+        int X = xuniq.length, Y = yuniq.length;
+
+        // 2) Build occupancy grid G (compressed)
+        int[][] G = new int[X + 1][Y + 1];
+        for (int[] p : points) {
+            int xi = xToIdx.get(p[0]);
+            int yi = yToIdx.get(p[1]);
+            G[xi][yi] = 1; // points are distinct
+        }
+
+        // 3) Build 2D prefix sums P
+        int[][] P = new int[X + 1][Y + 1];
+        for (int i = 1; i <= X; i++) {
+            int rowSum = 0;
+            for (int j = 1; j <= Y; j++) {
+                rowSum += G[i][j];
+                P[i][j] = P[i - 1][j] + rowSum;
+            }
+        }
+
+        // 4) Count valid (Alice upper-left, Bob lower-right) pairs
+        int ans = 0;
+        for (int a = 0; a < n; a++) {
+            int xA = points[a][0], yA = points[a][1];
+            int xAi = xToIdx.get(xA), yAi = yToIdx.get(yA);
+            for (int b = 0; b < n; b++) {
+                if (a == b) continue;
+                int xB = points[b][0], yB = points[b][1];
+
+                // Alice must be upper-left, Bob lower-right
+                if (xA <= xB && yA >= yB) {
+                    int xBi = xToIdx.get(xB), yBi = yToIdx.get(yB);
+
+                    // Count points in rectangle: x in [xAi..xBi], y in [yBi..yAi]
+                    int cnt = rectSum(P, xAi, xBi, yBi, yAi);
+                    if (cnt == 2) ans++; // only Alice and Bob
+                }
+            }
+        }
+        return ans;
+    }
+
+    // 2D range sum on [x1..x2] × [y1..y2] (1-based indices)
+    private int rectSum(int[][] P, int x1, int x2, int y1, int y2) {
+        if (x1 > x2 || y1 > y2) return 0;
+        return P[x2][y2] - P[x1 - 1][y2] - P[x2][y1 - 1] + P[x1 - 1][y1 - 1];
+    }
+
+    // Return sorted unique values
+    private int[] uniqueSorted(int[] arr) {
+        int[] copy = arr.clone();
+        Arrays.sort(copy);
+        int m = 0;
+        for (int i = 0; i < copy.length; i++) {
+            if (i == 0 || copy[i] != copy[i - 1]) copy[m++] = copy[i];
+        }
+        return Arrays.copyOf(copy, m);
+    }
+}
